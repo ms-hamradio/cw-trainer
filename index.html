@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101b2b">
+<link rel="manifest" href="manifest.webmanifest">
+<title>CW Trainer</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#131f31;--panel2:#1a2a40;--text:#eef4fb;--muted:#a9b8ca;--accent:#65d6b0;--line:#2b3c53}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(150deg,#0b1220,#12233a);color:var(--text);font:16px system-ui,Segoe UI,sans-serif}
+header{padding:24px max(18px,calc((100% - 980px)/2));border-bottom:1px solid var(--line);background:#0b1220cc}
+h1{margin:0;font-size:26px}header p{margin:5px 0 0;color:var(--muted)}
+main{max-width:980px;margin:auto;padding:20px 16px 48px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:17px}
+.card h2{font-size:18px;margin:0 0 8px}.muted{color:var(--muted)}.big{font-size:28px;font-weight:750}
+button,select,input{font:inherit;border-radius:10px;border:1px solid var(--line);padding:11px 13px;background:var(--panel2);color:var(--text)}
+button{cursor:pointer;font-weight:650}button.primary{background:var(--accent);color:#082019;border:0}button:disabled{opacity:.45;cursor:not-allowed}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.progress{height:9px;background:#26364b;border-radius:20px;overflow:hidden}.progress span{display:block;height:100%;background:var(--accent);width:0}
+.hidden{display:none!important}.exercise{margin-top:16px}.prompt{font-size:32px;letter-spacing:3px;font-weight:750;min-height:48px;overflow-wrap:anywhere}
+input.answer{width:100%;margin-top:10px}.feedback{min-height:28px;margin-top:10px;font-weight:650}
+.small{font-size:13px}.module{cursor:pointer;transition:.15s}.module:hover{border-color:var(--accent);transform:translateY(-2px)}
+footer{color:var(--muted);text-align:center;padding:20px;font-size:13px}
+label{color:var(--muted);font-size:13px;display:block;margin-bottom:5px}
+select{width:100%}.field{min-width:125px;flex:1}
+</style>
+</head>
+<body>
+<header><h1>📻 CW Trainer</h1><p>Dein tägliches Morse- und QSO-Training</p></header>
+<main>
+<section id="home">
+ <div class="grid">
+  <div class="card"><div class="muted small">Tagestraining</div><div class="big">25 min</div><div class="muted small">4 aufeinander aufbauende Einheiten</div></div>
+  <div class="card"><div class="muted small">Abgeschlossene Übungen</div><div class="big" id="total">0</div><div class="muted small">auf diesem Gerät gespeichert</div></div>
+  <div class="card"><div class="muted small">Trefferquote</div><div class="big" id="accuracy">–</div><div class="muted small">über alle beantworteten Aufgaben</div></div>
+ </div>
+ <div class="card" style="margin-top:14px">
+  <h2>Dein Trainingsplan</h2><p class="muted">Die gewohnte 25-Minuten-Routine – starte eine Einheit oder absolviere den ganzen Ablauf.</p>
+  <div class="progress"><span id="daybar"></span></div><p class="small muted" id="daylabel">Noch kein Training heute abgeschlossen.</p>
+  <div class="actions"><button class="primary" onclick="startRoutine()">Tagestraining starten</button><button onclick="showSettings()">Einstellungen</button></div>
+ </div>
+ <div class="grid" style="margin-top:14px">
+  <div class="card module" onclick="startModule('chars')"><h2>01 · Zeichenreflexe</h2><div class="big">5 min</div><p class="muted">Einzelzeichen hören und direkt erkennen. 20–25 WPM.</p></div>
+  <div class="card module" onclick="startModule('words')"><h2>02 · Wörter & Rufzeichen</h2><div class="big">7 min</div><p class="muted">Afu-Wörter, Abkürzungen und Callsigns. 18–22 WPM.</p></div>
+  <div class="card module" onclick="startModule('head')"><h2>03 · Head Copy</h2><div class="big">8 min</div><p class="muted">Kurze Meldungen hören und aus dem Kopf wiedergeben. 15–20 WPM.</p></div>
+  <div class="card module" onclick="startModule('qso')"><h2>04 · QSO-Simulation</h2><div class="big">5 min</div><p class="muted">Funkverbindungen verstehen und Kerndaten notieren.</p></div>
+ </div>
+</section>
+<section id="training" class="hidden">
+ <div class="row" style="justify-content:space-between"><button onclick="goHome()">← Übersicht</button><span class="muted" id="moduleName">Training</span></div>
+ <div class="card exercise">
+  <div class="row" style="justify-content:space-between"><span class="muted small" id="stepLabel">Aufgabe 1</span><span class="muted small" id="timer">00:00</span></div>
+  <div class="progress"><span id="modulebar"></span></div>
+  <p class="muted" id="instruction">Höre aufmerksam zu und gib deine Antwort ein.</p>
+  <div class="prompt" id="prompt">Bereit?</div>
+  <div class="actions"><button class="primary" id="play" onclick="playCurrent()">▶ Morse abspielen</button><button onclick="newTask()">Neue Aufgabe</button></div>
+  <input class="answer" id="answer" autocomplete="off" autocapitalize="characters" placeholder="Deine Antwort …">
+  <div class="actions"><button class="primary" onclick="checkAnswer()">Antwort prüfen</button><button onclick="reveal()">Lösung anzeigen</button></div>
+  <div class="feedback" id="feedback"></div>
+  <p class="muted small" id="hint">Tipp: Verpasste Zeichen loslassen und dem nächsten Abschnitt folgen – nicht zurückspulen.</p>
+ </div>
+ <div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between"><span>Richtig</span><strong id="correct">0</strong><span>Versuche</span><strong id="attempts">0</strong></div></div>
+</section>
+<section id="settings" class="hidden">
+ <button onclick="goHome()">← Übersicht</button>
+ <div class="card" style="margin-top:14px">
+ <h2>Audio & Geschwindigkeit</h2>
+ <div class="row">
+  <div class="field"><label for="wpm">Zeichengeschwindigkeit (WPM)</label><select id="wpm"><option>15</option><option>18</option><option selected>20</option><option>22</option><option>25</option><option>32</option></select></div>
+  <div class="field"><label for="tone">Tonhöhe (Hz)</label><select id="tone"><option>500</option><option selected>600</option><option>650</option><option>700</option><option>750</option><option>800</option></select></div>
+  <div class="field"><label for="volume">Lautstärke</label><select id="volume"><option value=".08">Leise</option><option value=".16" selected>Normal</option><option value=".25">Laut</option></select></div>
+ </div>
+ <p class="muted small">Hinweis: Die erste Version verwendet gleichmäßige Zeichengeschwindigkeit. Eine getrennte Farnsworth-Einstellung ergänzen wir im nächsten Entwicklungsschritt.</p>
+ <button class="primary" onclick="saveSettings()">Einstellungen speichern</button>
+ </div>
+</section>
+</main><footer>CW Trainer · Version 0.1 · Trainingsdaten bleiben auf diesem Gerät.</footer>
+<script>
+const MORSE={A:'.-',B:'-...',C:'-.-.',D:'-..',E:'.',F:'..-.',G:'--.',H:'....',I:'..',J:'.---',K:'-.-',L:'.-..',M:'--',N:'-.',O:'---',P:'.--.',Q:'--.-',R:'.-.',S:'...',T:'-',U:'..-',V:'...-',W:'.--',X:'-..-',Y:'-.--',Z:'--..',0:'-----',1:'.----',2:'..---',3:'...--',4:'....-',5:'.....',6:'-....',7:'--...',8:'---..',9:'----.', '/':'-..-.','?':'..--..','=':'-...-'};
+const sets={
+ chars:'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789'.split(''),
+ words:['CQ','DE','RST','QTH','NAME','RIG','PSE','AGN','TU','73','GM','GA','GE','TNX','QRZ','QSO','HW','WX','ANT','PWR','OM','YL'],
+ calls:['DL1ABC','DJ5XYZ','F4ABC','G4IJD','SM3RON','YO5ED','LU9ESD','YU3AWA','CT8DL6','HB9XYZ','OE5ABC','PA0XYZ'],
+ head:['RIG IS OFF HERE','MY NAME IS PETER','UR RST IS FIVE NINE','PSE QSL VIA BURO','WX IS SUNNY TODAY','TNX FER NICE QSO','I AM QRV ON TEN METERS','MY QTH IS IN GERMANY'],
+ qsos:[
+  'CQ CQ CQ DE DL1ABC K',
+  'DL1ABC DE OE5XYZ GM OM UR RST 599 NAME IS PETER QTH IS ERFURT K',
+  'UR RST 579 NAME IS JOHN QTH IS LONDON WX IS SUNNY 73',
+  'TNX FER QSO PSE QSL VIA BURO 73 DE DL1ABC SK'
+ ]};
+const modules={chars:{name:'Zeichenreflexe',minutes:5,wpm:22,type:'chars'},words:{name:'Wörter & Rufzeichen',minutes:7,wpm:20,type:'words'},head:{name:'Head Copy',minutes:8,wpm:17,type:'head'},qso:{name:'QSO-Simulation',minutes:5,wpm:17,type:'qso'}};
+let current='chars',task='',solution='',attempts=0,correct=0,step=0,routine=false,routineIndex=0,started=0,tick=null,answered=false;
+let stats=JSON.parse(localStorage.getItem('cwstats')||'{"attempts":0,"correct":0,"total":0,"done":[]}');
+let cfg=JSON.parse(localStorage.getItem('cwcfg')||'{"wpm":20,"tone":600,"volume":0.16}');
+function persist(){localStorage.setItem('cwstats',JSON.stringify(stats))}
+function goHome(){stopTimer();show('home');updateHome()}
+function show(id){['home','training','settings'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id))}
+function updateHome(){document.getElementById('total').textContent=stats.total;document.getElementById('accuracy').textContent=stats.attempts?Math.round(stats.correct/stats.attempts*100)+'%':'–';let done=stats.done.includes(new Date().toDateString());document.getElementById('daybar').style.width=done?'100%':'0%';document.getElementById('daylabel').textContent=done?'Tagestraining abgeschlossen – gut gemacht!':'Noch kein vollständiges Tagestraining heute.'}
+function showSettings(){show('settings');document.getElementById('wpm').value=cfg.wpm;document.getElementById('tone').value=cfg.tone;document.getElementById('volume').value=cfg.volume}
+function saveSettings(){cfg={wpm:+wpm.value,tone:+tone.value,volume:+volume.value};localStorage.setItem('cwcfg',JSON.stringify(cfg));goHome()}
+function startRoutine(){routine=true;routineIndex=0;startModule(Object.keys(modules)[0],true)}
+function startModule(id,fromRoutine=false){routine=fromRoutine;current=id;attempts=correct=step=0;started=Date.now();show('training');document.getElementById('moduleName').textContent=modules[id].name;document.getElementById('instruction').textContent=id==='chars'?'Höre das Zeichen und tippe den passenden Buchstaben oder die Ziffer.':id==='words'?'Höre das Wort oder Rufzeichen und gib es vollständig ein.':id==='head'?'Höre die Meldung und schreibe sie aus dem Gedächtnis auf.':'Höre die Funkmeldung und notiere den gehörten Inhalt.';document.getElementById('correct').textContent='0';document.getElementById('attempts').textContent='0';newTask();stopTimer();tick=setInterval(updateTimer,1000);updateTimer()}
+function stopTimer(){if(tick){clearInterval(tick);tick=null}}
+function updateTimer(){let elapsed=Math.floor((Date.now()-started)/1000);let m=String(Math.floor(elapsed/60)).padStart(2,'0'),s=String(elapsed%60).padStart(2,'0');document.getElementById('timer').textContent=m+':'+s;let pct=Math.min(100,elapsed/(modules[current].minutes*60)*100);document.getElementById('modulebar').style.width=pct+'%';if(routine&&elapsed>=modules[current].minutes*60){nextRoutine()}}
+function random(a){return a[Math.floor(Math.random()*a.length)]}
+function newTask(){answered=false;step++;let type=modules[current].type;if(type==='chars'){solution=random(sets.chars);task=solution}else if(type==='words'){solution=random([...sets.words,...sets.calls]);task=solution}else if(type==='head'){solution=random(sets.head);task=solution}else{solution=random(sets.qsos);task=solution}
+ document.getElementById('stepLabel').textContent='Aufgabe '+step;document.getElementById('prompt').textContent=(type==='qso'?'QSO-Meldung':type==='head'?'Kurze Meldung':type==='words'?'Funkwort / Rufzeichen':'Einzelzeichen');document.getElementById('answer').value='';document.getElementById('feedback').textContent='';playCurrent()}
+function playCurrent(){playMorse(task)}
+function reveal(){document.getElementById('feedback').textContent='Lösung: '+solution;document.getElementById('feedback').style.color='var(--accent)'}
+function normalize(s){return s.toUpperCase().replace(/[^A-Z0-9/?=]/g,'')}
+function checkAnswer(){if(answered)return;let val=normalize(document.getElementById('answer').value),sol=normalize(solution);if(!val){document.getElementById('feedback').textContent='Bitte zuerst eine Antwort eingeben.';return}answered=true;attempts++;stats.attempts++;stats.total++;let ok=val===sol;if(ok){correct++;stats.correct++;document.getElementById('feedback').textContent='✓ Richtig! Sehr gut.';document.getElementById('feedback').style.color='var(--accent)'}else{document.getElementById('feedback').textContent='Noch nicht ganz. Lösung: '+solution;document.getElementById('feedback').style.color='#ffc477'}document.getElementById('correct').textContent=correct;document.getElementById('attempts').textContent=attempts;persist();updateHome()}
+function nextRoutine(){stopTimer();if(routineIndex<3){routineIndex++;startModule(Object.keys(modules)[routineIndex],true)}else{routine=false;stats.done.push(new Date().toDateString());persist();alert('Tagestraining abgeschlossen. Stark gemacht!');goHome()}}
+function playMorse(text){if(!window.AudioContext){document.getElementById('feedback').textContent='Audio wird von diesem Browser nicht unterstützt.';return}let ctx=new (window.AudioContext||window.webkitAudioContext)(),unit=1.2/(cfg.wpm||20),t=ctx.currentTime+0.05,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=cfg.tone;gain.gain.value=0;osc.connect(gain);gain.connect(ctx.destination);osc.start(t);let add=(on,d)=>{gain.gain.setValueAtTime(on?cfg.volume:0,t);t+=d};let chars=text.toUpperCase().split('');chars.forEach((ch,i)=>{if(ch===' '){t+=unit*6;return}let code=MORSE[ch];if(!code){t+=unit*3;return}for(let j=0;j<code.length;j++){add(true,unit*(code[j]==='.'?1:3));add(false,unit)}if(i<chars.length-1&&chars[i+1]!==' ')t+=unit*2});gain.gain.setValueAtTime(0,t);osc.stop(t+0.03);osc.onended=()=>ctx.close()}
+document.getElementById('answer').addEventListener('keydown',e=>{if(e.key==='Enter')checkAnswer()});
+updateHome();
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+</script>
+</body></html>
