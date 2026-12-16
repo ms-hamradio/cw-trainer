@@ -1,4 +1,4 @@
-const CACHE='cw-trainer-v2';
+const CACHE='cw-trainer-v3';
 const FILES=['./','./index.html','./manifest.webmanifest'];
 
 self.addEventListener('install', event => {
