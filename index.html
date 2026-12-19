@@ -23,7 +23,7 @@ input.answer{width:100%;margin-top:10px}.feedback{min-height:28px;margin-top:10p
 .small{font-size:13px}.module{cursor:pointer;transition:.15s}.module:hover{border-color:var(--accent);transform:translateY(-2px)}
 footer{color:var(--muted);text-align:center;padding:20px;font-size:13px}
 label{color:var(--muted);font-size:13px;display:block;margin-bottom:5px}
-select{width:100%}.field{min-width:125px;flex:1}
+select{width:100%}.field{min-width:125px;flex:1}input[type=range]{width:100%;padding:8px 0;accent-color:var(--accent);background:transparent;border:0}output{color:var(--accent);font-weight:700}
 </style>
 </head>
 <body>
@@ -67,8 +67,8 @@ select{width:100%}.field{min-width:125px;flex:1}
  <div class="card" style="margin-top:14px">
  <h2>Audio & Geschwindigkeit</h2>
  <div class="row">
-  <div class="field"><label for="wpm">Zeichengeschwindigkeit (WPM)</label><select id="wpm"><option>15</option><option>18</option><option selected>20</option><option>22</option><option>25</option><option>32</option></select></div>
-  <div class="field"><label for="tone">Tonhöhe (Hz)</label><select id="tone"><option>500</option><option selected>600</option><option>650</option><option>700</option><option>750</option><option>800</option></select></div>
+  <div class="field"><label for="wpm">Zeichengeschwindigkeit · <output id="wpmValue">20 WPM</output></label><input id="wpm" type="range" min="5" max="40" step="1" value="20"></div>
+  <div class="field"><label for="tone">Tonhöhe · <output id="toneValue">600 Hz</output></label><input id="tone" type="range" min="300" max="1000" step="10" value="600"></div>
   <div class="field"><label for="volume">Lautstärke</label><select id="volume"><option value=".08">Leise</option><option value=".16" selected>Normal</option><option value=".25">Laut</option></select></div>
  </div>
  <p class="muted small">Hinweis: Die erste Version verwendet gleichmäßige Zeichengeschwindigkeit. Eine getrennte Farnsworth-Einstellung ergänzen wir im nächsten Entwicklungsschritt.</p>
@@ -97,7 +97,8 @@ function persist(){localStorage.setItem('cwstats',JSON.stringify(stats))}
 function goHome(){stopTimer();show('home');updateHome()}
 function show(id){['home','training','settings'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id))}
 function updateHome(){document.getElementById('total').textContent=stats.total;document.getElementById('accuracy').textContent=stats.attempts?Math.round(stats.correct/stats.attempts*100)+'%':'–';let done=stats.done.includes(new Date().toDateString());document.getElementById('daybar').style.width=done?'100%':'0%';document.getElementById('daylabel').textContent=done?'Tagestraining abgeschlossen – gut gemacht!':'Noch kein vollständiges Tagestraining heute.'}
-function showSettings(){show('settings');document.getElementById('wpm').value=cfg.wpm;document.getElementById('tone').value=cfg.tone;document.getElementById('volume').value=cfg.volume}
+function showSettings(){show('settings');document.getElementById('wpm').value=cfg.wpm;document.getElementById('tone').value=cfg.tone;document.getElementById('volume').value=cfg.volume;updateSettingLabels()}
+function updateSettingLabels(){document.getElementById('wpmValue').textContent=wpm.value+' WPM';document.getElementById('toneValue').textContent=tone.value+' Hz'}
 function saveSettings(){cfg={wpm:+wpm.value,tone:+tone.value,volume:+volume.value};localStorage.setItem('cwcfg',JSON.stringify(cfg));goHome()}
 function startRoutine(){routine=true;routineIndex=0;startModule(Object.keys(modules)[0],true)}
 function startModule(id,fromRoutine=false){routine=fromRoutine;current=id;attempts=correct=step=0;started=Date.now();show('training');document.getElementById('moduleName').textContent=modules[id].name;document.getElementById('instruction').textContent=id==='chars'?'Höre das Zeichen und tippe den passenden Buchstaben oder die Ziffer.':id==='words'?'Höre das Wort oder Rufzeichen und gib es vollständig ein.':id==='head'?'Höre die Meldung und schreibe sie aus dem Gedächtnis auf.':'Höre die Funkmeldung und notiere den gehörten Inhalt.';document.getElementById('correct').textContent='0';document.getElementById('attempts').textContent='0';newTask();stopTimer();tick=setInterval(updateTimer,1000);updateTimer()}
@@ -142,6 +143,8 @@ async function playMorse(text){
  osc.onended=()=>{if(activeAudio===osc)activeAudio=null};
 }
 document.getElementById('answer').addEventListener('keydown',e=>{if(e.key==='Enter')checkAnswer()});
+document.getElementById('wpm').addEventListener('input',updateSettingLabels);
+document.getElementById('tone').addEventListener('input',updateSettingLabels);
 updateHome();
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
 </script>
