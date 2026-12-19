@@ -45,6 +45,7 @@ select{width:100%}.field{min-width:125px;flex:1}input[type=range]{width:100%;pad
   <div class="card module" onclick="startModule('words')"><h2>02 · Wörter & Rufzeichen</h2><div class="big">7 min</div><p class="muted">Afu-Wörter, Abkürzungen und Callsigns. 18–22 WPM.</p></div>
   <div class="card module" onclick="startModule('head')"><h2>03 · Head Copy</h2><div class="big">8 min</div><p class="muted">Kurze Meldungen hören und aus dem Kopf wiedergeben. 15–20 WPM.</p></div>
   <div class="card module" onclick="startModule('qso')"><h2>04 · QSO-Simulation</h2><div class="big">5 min</div><p class="muted">Funkverbindungen verstehen und Kerndaten notieren.</p></div>
+  <div class="card module" onclick="startModule('qsoLive')"><h2>05 · Interaktives QSO</h2><div class="big">5 min</div><p class="muted">Rufzeichen, Name, QTH und Rapport Schritt für Schritt aufnehmen.</p></div>
  </div>
 </section>
 <section id="training" class="hidden">
@@ -54,7 +55,7 @@ select{width:100%}.field{min-width:125px;flex:1}input[type=range]{width:100%;pad
   <div class="progress"><span id="modulebar"></span></div>
   <p class="muted" id="instruction">Höre aufmerksam zu und gib deine Antwort ein.</p>
   <div class="prompt" id="prompt">Bereit?</div>
-  <div class="actions"><button class="primary" id="play" onclick="playCurrent()">▶ Morse abspielen</button><button onclick="newTask()">Neue Aufgabe</button></div>
+  <div class="actions"><button class="primary" id="play" onclick="playCurrent()">▶ Morse abspielen</button><button id="newTaskButton" onclick="newTask()">Neue Aufgabe</button></div>
   <input class="answer" id="answer" autocomplete="off" autocapitalize="characters" placeholder="Deine Antwort …">
   <div class="actions"><button class="primary" onclick="checkAnswer()">Antwort prüfen</button><button onclick="reveal()">Lösung anzeigen</button></div>
   <div class="feedback" id="feedback"></div>
@@ -90,8 +91,8 @@ const sets={
   'UR RST 579 NAME IS JOHN QTH IS LONDON WX IS SUNNY 73',
   'TNX FER QSO PSE QSL VIA BURO 73 DE DL1ABC SK'
  ]};
-const modules={chars:{name:'Zeichenreflexe',minutes:5,wpm:22,type:'chars'},words:{name:'Wörter & Rufzeichen',minutes:7,wpm:20,type:'words'},head:{name:'Head Copy',minutes:8,wpm:17,type:'head'},qso:{name:'QSO-Simulation',minutes:5,wpm:17,type:'qso'}};
-let current='chars',task='',solution='',attempts=0,correct=0,step=0,routine=false,routineIndex=0,started=0,tick=null,answered=false,activeAudio=null,audioCtx=null,audioGeneration=0;
+const modules={chars:{name:'Zeichenreflexe',minutes:5,wpm:22,type:'chars'},words:{name:'Wörter & Rufzeichen',minutes:7,wpm:20,type:'words'},head:{name:'Head Copy',minutes:8,wpm:17,type:'head'},qso:{name:'QSO-Simulation',minutes:5,wpm:17,type:'qso'},qsoLive:{name:'Interaktives QSO',minutes:5,wpm:17,type:'qsoLive'}};
+let current='chars',task='',solution='',attempts=0,correct=0,step=0,routine=false,routineIndex=0,started=0,tick=null,answered=false,activeAudio=null,audioCtx=null,audioGeneration=0,qsoSession=null,qsoStep=0;
 let stats=JSON.parse(localStorage.getItem('cwstats')||'{"attempts":0,"correct":0,"total":0,"done":[]}');
 let cfg=JSON.parse(localStorage.getItem('cwcfg')||'{"wpm":20,"farnsworth":20,"tone":600,"volume":0.16}');
 cfg.farnsworth=cfg.farnsworth||cfg.wpm;
@@ -103,7 +104,7 @@ function showSettings(){show('settings');document.getElementById('wpm').value=cf
 function updateSettingLabels(){farnsworth.max=wpm.value;if(+farnsworth.value>+wpm.value)farnsworth.value=wpm.value;document.getElementById('wpmValue').textContent=wpm.value+' WPM';document.getElementById('farnsworthValue').textContent=farnsworth.value+' WPM';document.getElementById('toneValue').textContent=tone.value+' Hz'}
 function saveSettings(){cfg={wpm:+wpm.value,farnsworth:+farnsworth.value,tone:+tone.value,volume:+volume.value};localStorage.setItem('cwcfg',JSON.stringify(cfg));goHome()}
 function startRoutine(){routine=true;routineIndex=0;startModule(Object.keys(modules)[0],true)}
-function startModule(id,fromRoutine=false){routine=fromRoutine;current=id;attempts=correct=step=0;started=Date.now();show('training');document.getElementById('moduleName').textContent=modules[id].name;document.getElementById('instruction').textContent=id==='chars'?'Höre das Zeichen und tippe den passenden Buchstaben oder die Ziffer.':id==='words'?'Höre das Wort oder Rufzeichen und gib es vollständig ein.':id==='head'?'Höre die Meldung und schreibe sie aus dem Gedächtnis auf.':'Höre die Funkmeldung und notiere den gehörten Inhalt.';document.getElementById('correct').textContent='0';document.getElementById('attempts').textContent='0';newTask();stopTimer();tick=setInterval(updateTimer,1000);updateTimer()}
+function startModule(id,fromRoutine=false){routine=fromRoutine;current=id;qsoSession=null;qsoStep=0;attempts=correct=step=0;started=Date.now();show('training');document.getElementById('moduleName').textContent=modules[id].name;document.getElementById('instruction').textContent=id==='chars'?'Höre das Zeichen und tippe den passenden Buchstaben oder die Ziffer.':id==='words'?'Höre das Wort oder Rufzeichen und gib es vollständig ein.':id==='head'?'Höre die Meldung und schreibe sie aus dem Gedächtnis auf.':id==='qsoLive'?'Du bist an deiner Station. Höre jeden Abschnitt und notiere die jeweils gefragte Angabe.':'Höre die Funkmeldung und notiere den gehörten Inhalt.';document.getElementById('correct').textContent='0';document.getElementById('attempts').textContent='0';newTask();stopTimer();tick=setInterval(updateTimer,1000);updateTimer()}
 function stopTimer(){if(tick){clearInterval(tick);tick=null}}
 function updateTimer(){let elapsed=Math.floor((Date.now()-started)/1000);let m=String(Math.floor(elapsed/60)).padStart(2,'0'),s=String(elapsed%60).padStart(2,'0');document.getElementById('timer').textContent=m+':'+s;let pct=Math.min(100,elapsed/(modules[current].minutes*60)*100);document.getElementById('modulebar').style.width=pct+'%';if(routine&&elapsed>=modules[current].minutes*60){nextRoutine()}}
 function random(a){return a[Math.floor(Math.random()*a.length)]}
@@ -122,12 +123,15 @@ function makeQso(){
  const sent=random(reports),received=random(reports);
  return `CQ CQ DE ${me} K ${me} DE ${dx} GM OM UR RST ${sent} NAME IS ${name} QTH IS ${qth} K TNX ${dx} DE ${me} UR RST ${received} 73 SK`;
 }
-function newTask(){answered=false;step++;let type=modules[current].type;if(type==='chars'){solution=random(sets.chars);task=solution}else if(type==='words'){solution=random([...sets.words,...sets.calls]);task=solution}else if(type==='head'){solution=random(sets.head);task=solution}else{solution=makeQso();task=solution}
- document.getElementById('stepLabel').textContent='Aufgabe '+step;document.getElementById('prompt').textContent=(type==='qso'?'QSO-Meldung':type==='head'?'Kurze Meldung':type==='words'?'Funkwort / Rufzeichen':'Einzelzeichen');document.getElementById('answer').value='';document.getElementById('feedback').textContent='';playCurrent()}
-function playCurrent(){playMorse(solution)}
+function newTask(){answered=false;step++;let type=modules[current].type;if(type==='chars'){solution=random(sets.chars);task=solution}else if(type==='words'){solution=random([...sets.words,...sets.calls]);task=solution}else if(type==='head'){solution=random(sets.head);task=solution}else if(type==='qsoLive'){if(!qsoSession||qsoStep>=qsoSession.stages.length){qsoSession=makeInteractiveQso();qsoStep=0}const stage=qsoSession.stages[qsoStep++];solution=stage.answer;task=stage.audio;document.getElementById('prompt').textContent=stage.prompt;document.getElementById('stepLabel').textContent='QSO-Schritt '+qsoStep+' von '+qsoSession.stages.length}else{solution=makeQso();task=solution}
+ if(type!=='qsoLive'){document.getElementById('stepLabel').textContent='Aufgabe '+step;document.getElementById('prompt').textContent=(type==='qso'?'QSO-Meldung':type==='head'?'Kurze Meldung':type==='words'?'Funkwort / Rufzeichen':'Einzelzeichen')}
+ document.getElementById('answer').value='';document.getElementById('feedback').textContent='';document.getElementById('newTaskButton').textContent=type==='qsoLive'?'Aufgabe überspringen':'Neue Aufgabe';playCurrent()}
+function playCurrent(){playMorse(current==='qsoLive'?task:solution)}
 function reveal(){document.getElementById('feedback').textContent='Lösung: '+solution;document.getElementById('feedback').style.color='var(--accent)'}
+function makeInteractiveQso(){const myCall=randomCallsign(),dxCall=randomCallsign(),name=random(operatorNames),qth=random(qthNames),report=random(reports);return {stages:[{prompt:'Welches Rufzeichen ruft CQ?',audio:`CQ CQ DE ${dxCall} K`,answer:dxCall},{prompt:'Welchen Namen nennt die Gegenstation?',audio:`${dxCall} DE ${myCall} GM OM NAME IS ${name} K`,answer:name},{prompt:'Welchen QTH nennt die Gegenstation?',audio:`MY QTH IS ${qth} K`,answer:qth},{prompt:'Welchen Rapport erhältst du?',audio:`UR RST ${report} K`,answer:report}]}}
+
 function normalize(s){return s.toUpperCase().replace(/[^A-Z0-9/?=]/g,'')}
-function checkAnswer(){if(answered)return;let val=normalize(document.getElementById('answer').value),sol=normalize(solution);if(!val){document.getElementById('feedback').textContent='Bitte zuerst eine Antwort eingeben.';return}answered=true;attempts++;stats.attempts++;stats.total++;let ok=val===sol;let morseInfo=current==='chars'?' · Morse: '+(MORSE[solution]||'unbekannt'):'';if(ok){correct++;stats.correct++;document.getElementById('feedback').textContent='✓ Richtig! Sehr gut.'+morseInfo;document.getElementById('feedback').style.color='var(--accent)'}else{document.getElementById('feedback').textContent='Noch nicht ganz. Lösung: '+solution+morseInfo;document.getElementById('feedback').style.color='#ffc477'}document.getElementById('correct').textContent=correct;document.getElementById('attempts').textContent=attempts;persist();updateHome()}
+function checkAnswer(){if(answered)return;let val=normalize(document.getElementById('answer').value),sol=normalize(solution);if(!val){document.getElementById('feedback').textContent='Bitte zuerst eine Antwort eingeben.';return}answered=true;attempts++;stats.attempts++;stats.total++;let ok=val===sol;let morseInfo=current==='chars'?' · Morse: '+(MORSE[solution]||'unbekannt'):'';if(ok){correct++;stats.correct++;document.getElementById('feedback').textContent='✓ Richtig! Sehr gut.'+morseInfo;document.getElementById('feedback').style.color='var(--accent)'}else{document.getElementById('feedback').textContent='Noch nicht ganz. Lösung: '+solution+morseInfo;document.getElementById('feedback').style.color='#ffc477'}document.getElementById('correct').textContent=correct;document.getElementById('attempts').textContent=attempts;persist();updateHome();if(current==='qsoLive')document.getElementById('newTaskButton').textContent=qsoStep<qsoSession.stages.length?'Nächster QSO-Schritt':'Neues QSO starten'}
 function nextRoutine(){stopTimer();if(routineIndex<3){routineIndex++;startModule(Object.keys(modules)[routineIndex],true)}else{routine=false;stats.done.push(new Date().toDateString());persist();alert('Tagestraining abgeschlossen. Stark gemacht!');goHome()}}
 async function playMorse(text){
  const AudioCtx=window.AudioContext||window.webkitAudioContext;
