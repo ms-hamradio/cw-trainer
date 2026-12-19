@@ -107,7 +107,22 @@ function startModule(id,fromRoutine=false){routine=fromRoutine;current=id;attemp
 function stopTimer(){if(tick){clearInterval(tick);tick=null}}
 function updateTimer(){let elapsed=Math.floor((Date.now()-started)/1000);let m=String(Math.floor(elapsed/60)).padStart(2,'0'),s=String(elapsed%60).padStart(2,'0');document.getElementById('timer').textContent=m+':'+s;let pct=Math.min(100,elapsed/(modules[current].minutes*60)*100);document.getElementById('modulebar').style.width=pct+'%';if(routine&&elapsed>=modules[current].minutes*60){nextRoutine()}}
 function random(a){return a[Math.floor(Math.random()*a.length)]}
-function newTask(){answered=false;step++;let type=modules[current].type;if(type==='chars'){solution=random(sets.chars);task=solution}else if(type==='words'){solution=random([...sets.words,...sets.calls]);task=solution}else if(type==='head'){solution=random(sets.head);task=solution}else{solution=random(sets.qsos);task=solution}
+const callPrefixes=['DL','DJ','DK','OE','SP','F','G','M','W','K','N','VE','VA','VK','JA','I','EA','PA','SM','OH','HB9','YO','YU','CT'];
+const operatorNames=['PETER','JOHN','MIKE','ANNA','PAUL','ROBERT','STEVE','MARC'];
+const qthNames=['ERFURT','BERLIN','HAMBURG','LONDON','VIENNA','WARSAW','PARIS','SYDNEY','TOKYO','MADRID','HELSINKI','PRAGUE'];
+const reports=['559','569','579','589','599'];
+function randomCallsign(){
+ const prefix=random(callPrefixes);
+ const digit=/\\d$/.test(prefix)?'':String(1+Math.floor(Math.random()*9));
+ const suffix=Array.from({length:3},()=>String.fromCharCode(65+Math.floor(Math.random()*26))).join('');
+ return prefix+digit+suffix;
+}
+function makeQso(){
+ const me=randomCallsign(),dx=randomCallsign(),name=random(operatorNames),qth=random(qthNames);
+ const sent=random(reports),received=random(reports);
+ return `CQ CQ DE ${me} K ${me} DE ${dx} GM OM UR RST ${sent} NAME IS ${name} QTH IS ${qth} K TNX ${dx} DE ${me} UR RST ${received} 73 SK`;
+}
+function newTask(){answered=false;step++;let type=modules[current].type;if(type==='chars'){solution=random(sets.chars);task=solution}else if(type==='words'){solution=random([...sets.words,...sets.calls]);task=solution}else if(type==='head'){solution=random(sets.head);task=solution}else{solution=makeQso();task=solution}
  document.getElementById('stepLabel').textContent='Aufgabe '+step;document.getElementById('prompt').textContent=(type==='qso'?'QSO-Meldung':type==='head'?'Kurze Meldung':type==='words'?'Funkwort / Rufzeichen':'Einzelzeichen');document.getElementById('answer').value='';document.getElementById('feedback').textContent='';playCurrent()}
 function playCurrent(){playMorse(solution)}
 function reveal(){document.getElementById('feedback').textContent='Lösung: '+solution;document.getElementById('feedback').style.color='var(--accent)'}
