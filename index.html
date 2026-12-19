@@ -68,10 +68,11 @@ select{width:100%}.field{min-width:125px;flex:1}input[type=range]{width:100%;pad
  <h2>Audio & Geschwindigkeit</h2>
  <div class="row">
   <div class="field"><label for="wpm">Zeichengeschwindigkeit · <output id="wpmValue">20 WPM</output></label><input id="wpm" type="range" min="5" max="40" step="1" value="20"></div>
+  <div class="field"><label for="farnsworth">Übertragungstempo · <output id="farnsworthValue">20 WPM</output></label><input id="farnsworth" type="range" min="5" max="40" step="1" value="20"></div>
   <div class="field"><label for="tone">Tonhöhe · <output id="toneValue">600 Hz</output></label><input id="tone" type="range" min="300" max="1000" step="10" value="600"></div>
   <div class="field"><label for="volume">Lautstärke</label><select id="volume"><option value=".08">Leise</option><option value=".16" selected>Normal</option><option value=".25">Laut</option></select></div>
  </div>
- <p class="muted small">Hinweis: Die erste Version verwendet gleichmäßige Zeichengeschwindigkeit. Eine getrennte Farnsworth-Einstellung ergänzen wir im nächsten Entwicklungsschritt.</p>
+ <p class="muted small">Beim Farnsworth-Training bleiben die einzelnen Morsezeichen schnell. Größere Abstände zwischen Zeichen und Wörtern senken das Gesamt- bzw. Übertragungstempo.</p>
  <button class="primary" onclick="saveSettings()">Einstellungen speichern</button>
  </div>
 </section>
@@ -92,14 +93,15 @@ const sets={
 const modules={chars:{name:'Zeichenreflexe',minutes:5,wpm:22,type:'chars'},words:{name:'Wörter & Rufzeichen',minutes:7,wpm:20,type:'words'},head:{name:'Head Copy',minutes:8,wpm:17,type:'head'},qso:{name:'QSO-Simulation',minutes:5,wpm:17,type:'qso'}};
 let current='chars',task='',solution='',attempts=0,correct=0,step=0,routine=false,routineIndex=0,started=0,tick=null,answered=false,activeAudio=null,audioCtx=null,audioGeneration=0;
 let stats=JSON.parse(localStorage.getItem('cwstats')||'{"attempts":0,"correct":0,"total":0,"done":[]}');
-let cfg=JSON.parse(localStorage.getItem('cwcfg')||'{"wpm":20,"tone":600,"volume":0.16}');
+let cfg=JSON.parse(localStorage.getItem('cwcfg')||'{"wpm":20,"farnsworth":20,"tone":600,"volume":0.16}');
+cfg.farnsworth=cfg.farnsworth||cfg.wpm;
 function persist(){localStorage.setItem('cwstats',JSON.stringify(stats))}
 function goHome(){stopTimer();show('home');updateHome()}
 function show(id){['home','training','settings'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id))}
 function updateHome(){document.getElementById('total').textContent=stats.total;document.getElementById('accuracy').textContent=stats.attempts?Math.round(stats.correct/stats.attempts*100)+'%':'–';let done=stats.done.includes(new Date().toDateString());document.getElementById('daybar').style.width=done?'100%':'0%';document.getElementById('daylabel').textContent=done?'Tagestraining abgeschlossen – gut gemacht!':'Noch kein vollständiges Tagestraining heute.'}
-function showSettings(){show('settings');document.getElementById('wpm').value=cfg.wpm;document.getElementById('tone').value=cfg.tone;document.getElementById('volume').value=cfg.volume;updateSettingLabels()}
-function updateSettingLabels(){document.getElementById('wpmValue').textContent=wpm.value+' WPM';document.getElementById('toneValue').textContent=tone.value+' Hz'}
-function saveSettings(){cfg={wpm:+wpm.value,tone:+tone.value,volume:+volume.value};localStorage.setItem('cwcfg',JSON.stringify(cfg));goHome()}
+function showSettings(){show('settings');document.getElementById('wpm').value=cfg.wpm;document.getElementById('farnsworth').value=Math.min(cfg.farnsworth,cfg.wpm);document.getElementById('tone').value=cfg.tone;document.getElementById('volume').value=cfg.volume;updateSettingLabels()}
+function updateSettingLabels(){farnsworth.max=wpm.value;if(+farnsworth.value>+wpm.value)farnsworth.value=wpm.value;document.getElementById('wpmValue').textContent=wpm.value+' WPM';document.getElementById('farnsworthValue').textContent=farnsworth.value+' WPM';document.getElementById('toneValue').textContent=tone.value+' Hz'}
+function saveSettings(){cfg={wpm:+wpm.value,farnsworth:+farnsworth.value,tone:+tone.value,volume:+volume.value};localStorage.setItem('cwcfg',JSON.stringify(cfg));goHome()}
 function startRoutine(){routine=true;routineIndex=0;startModule(Object.keys(modules)[0],true)}
 function startModule(id,fromRoutine=false){routine=fromRoutine;current=id;attempts=correct=step=0;started=Date.now();show('training');document.getElementById('moduleName').textContent=modules[id].name;document.getElementById('instruction').textContent=id==='chars'?'Höre das Zeichen und tippe den passenden Buchstaben oder die Ziffer.':id==='words'?'Höre das Wort oder Rufzeichen und gib es vollständig ein.':id==='head'?'Höre die Meldung und schreibe sie aus dem Gedächtnis auf.':'Höre die Funkmeldung und notiere den gehörten Inhalt.';document.getElementById('correct').textContent='0';document.getElementById('attempts').textContent='0';newTask();stopTimer();tick=setInterval(updateTimer,1000);updateTimer()}
 function stopTimer(){if(tick){clearInterval(tick);tick=null}}
@@ -121,13 +123,16 @@ async function playMorse(text){
  try{await audioCtx.resume()}catch(e){document.getElementById('feedback').textContent='Audio konnte nicht gestartet werden.';return}
  if(generation!==audioGeneration)return;
  const ctx=audioCtx,osc=ctx.createOscillator(),gain=ctx.createGain();
- const unit=1.2/(cfg.wpm||20),now=ctx.currentTime;
+ const charWpm=cfg.wpm||20,overallWpm=Math.min(cfg.farnsworth||charWpm,charWpm);
+ const unit=1.2/charWpm;
+ const gapScale=overallWpm>=charWpm?1:Math.max(1,(50*charWpm/overallWpm-31)/19);
+ const now=ctx.currentTime;
  osc.type='sine';osc.frequency.setValueAtTime(cfg.tone||600,now);
  gain.gain.setValueAtTime(0,now);osc.connect(gain);gain.connect(ctx.destination);
  let t=now+0.04;
  const chars=String(text).toUpperCase().split('');
  chars.forEach((ch,i)=>{
-  if(ch===' '){t+=7*unit;return}
+  if(ch===' '){t+=7*unit*gapScale;return}
   const code=MORSE[ch];if(!code){t+=3*unit;return}
   for(let j=0;j<code.length;j++){
    const duration=unit*(code[j]==='.'?1:3),fade=Math.min(0.006,duration/4);
@@ -137,13 +142,14 @@ async function playMorse(text){
    gain.gain.linearRampToValueAtTime(0,t+duration);
    t+=duration+(j<code.length-1?unit:0);
   }
-  if(i<chars.length-1&&chars[i+1]!==' ')t+=2*unit;
+  if(i<chars.length-1&&chars[i+1]!==' ')t+=2*unit*gapScale;
  });
  osc.start(now);osc.stop(t+0.02);activeAudio=osc;
  osc.onended=()=>{if(activeAudio===osc)activeAudio=null};
 }
 document.getElementById('answer').addEventListener('keydown',e=>{if(e.key==='Enter')checkAnswer()});
 document.getElementById('wpm').addEventListener('input',updateSettingLabels);
+document.getElementById('farnsworth').addEventListener('input',updateSettingLabels);
 document.getElementById('tone').addEventListener('input',updateSettingLabels);
 updateHome();
 if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
