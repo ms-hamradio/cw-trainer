@@ -109,7 +109,9 @@ function stopTimer(){if(tick){clearInterval(tick);tick=null}}
 function updateTimer(){let elapsed=Math.floor((Date.now()-started)/1000);let m=String(Math.floor(elapsed/60)).padStart(2,'0'),s=String(elapsed%60).padStart(2,'0');document.getElementById('timer').textContent=m+':'+s;let pct=Math.min(100,elapsed/(modules[current].minutes*60)*100);document.getElementById('modulebar').style.width=pct+'%';if(routine&&elapsed>=modules[current].minutes*60){nextRoutine()}}
 function random(a){return a[Math.floor(Math.random()*a.length)]}
 const callPrefixes=['DL','DJ','DK','OE','SP','F','G','M','W','K','N','VE','VA','VK','JA','I','EA','PA','SM','OH','HB9','YO','YU','CT'];
-const operatorNames=['PETER','JOHN','MIKE','ANNA','PAUL','ROBERT','STEVE','MARC'];
+const operatorNames=['PETER','JOHN','MIKE','ANNA','PAUL','ROBERT','STEVE','MARC','MAX','STEFFEN','THOMAS','KLAUS','ANDREAS','SUSAN','DAVID','JAMES'];
+const weatherOptions=['SUNNY','CLOUDY','RAINY','WINDY','FOGGY','OVERCAST','SNOWING','CLEAR','SHOWERS','THUNDERSTORMS'];
+function makeHeadMessage(){const choices=[...sets.head,`MY NAME IS ${random(operatorNames)}`,`HELLO MY NAME IS ${random(operatorNames)}`,`WX IS ${random(weatherOptions)} TODAY`,`WX HERE IS ${random(weatherOptions)}`,`MY NAME IS ${random(operatorNames)} WX IS ${random(weatherOptions)}`];return random(choices)}
 const qthNames=['ERFURT','BERLIN','HAMBURG','LONDON','VIENNA','WARSAW','PARIS','SYDNEY','TOKYO','MADRID','HELSINKI','PRAGUE'];
 const reports=['559','569','579','589','599'];
 function randomCallsign(){
@@ -123,7 +125,7 @@ function makeQso(){
  const sent=random(reports),received=random(reports);
  return `CQ CQ DE ${me} K ${me} DE ${dx} GM OM UR RST ${sent} NAME IS ${name} QTH IS ${qth} K TNX ${dx} DE ${me} UR RST ${received} 73 SK`;
 }
-function newTask(){answered=false;step++;let type=modules[current].type;if(type==='chars'){solution=random(sets.chars);task=solution}else if(type==='words'){solution=random([...sets.words,...sets.calls]);task=solution}else if(type==='head'){solution=random(sets.head);task=solution}else if(type==='qsoLive'){if(!qsoSession||qsoStep>=qsoSession.stages.length){qsoSession=makeInteractiveQso();qsoStep=0}const stage=qsoSession.stages[qsoStep++];solution=stage.answer;task=stage.audio;document.getElementById('prompt').textContent=stage.prompt;document.getElementById('stepLabel').textContent='QSO-Schritt '+qsoStep+' von '+qsoSession.stages.length}else{solution=makeQso();task=solution}
+function newTask(){answered=false;step++;let type=modules[current].type;if(type==='chars'){solution=random(sets.chars);task=solution}else if(type==='words'){solution=random([...sets.words,...sets.calls]);task=solution}else if(type==='head'){solution=makeHeadMessage();task=solution}else if(type==='qsoLive'){if(!qsoSession||qsoStep>=qsoSession.stages.length){qsoSession=makeInteractiveQso();qsoStep=0}const stage=qsoSession.stages[qsoStep++];solution=stage.answer;task=stage.audio;document.getElementById('prompt').textContent=stage.prompt;document.getElementById('stepLabel').textContent='QSO-Schritt '+qsoStep+' von '+qsoSession.stages.length}else{solution=makeQso();task=solution}
  if(type!=='qsoLive'){document.getElementById('stepLabel').textContent='Aufgabe '+step;document.getElementById('prompt').textContent=(type==='qso'?'QSO-Meldung':type==='head'?'Kurze Meldung':type==='words'?'Funkwort / Rufzeichen':'Einzelzeichen')}
  document.getElementById('answer').value='';document.getElementById('feedback').textContent='';document.getElementById('newTaskButton').textContent=type==='qsoLive'?'Aufgabe überspringen':'Neue Aufgabe';playCurrent()}
 function playCurrent(){playMorse(current==='qsoLive'?task:solution)}
