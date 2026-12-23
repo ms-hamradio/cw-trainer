@@ -126,7 +126,7 @@ function showSettings(){show('settings');document.getElementById('wpm').value=cf
 function updateSettingLabels(){farnsworth.max=wpm.value;if(+farnsworth.value>+wpm.value)farnsworth.value=wpm.value;document.getElementById('wpmValue').textContent=wpm.value+' WPM';document.getElementById('farnsworthValue').textContent=farnsworth.value+' WPM';document.getElementById('toneValue').textContent=tone.value+' Hz'}
 function saveSettings(){cfg={wpm:+wpm.value,farnsworth:+farnsworth.value,tone:+tone.value,volume:+volume.value};localStorage.setItem('cwcfg',JSON.stringify(cfg));goHome()}
 function startRoutine(){routine=true;routineIndex=0;startModule(Object.keys(modules)[0],true)}
-function startModule(id,fromRoutine=false){routine=fromRoutine;current=id;qsoSession=null;qsoStep=0;attempts=correct=step=0;started=Date.now();show('training');document.getElementById('moduleName').textContent=modules[id].name;document.getElementById('instruction').textContent=id==='chars'?'Höre das Zeichen und tippe den passenden Buchstaben oder die Ziffer.':id==='words'?'Höre das Wort oder Rufzeichen und gib es vollständig ein.':id==='head'?'Höre die Meldung und schreibe sie aus dem Gedächtnis auf.':id==='qsoLive'?'Du bist an deiner Station. Höre jeden Abschnitt und notiere die jeweils gefragte Angabe.':'Höre die Funkmeldung und notiere den gehörten Inhalt.';document.getElementById('correct').textContent='0';document.getElementById('attempts').textContent='0';newTask();stopTimer();tick=setInterval(updateTimer,1000);updateTimer()}
+function startModule(id,fromRoutine=false){routine=fromRoutine;current=id;qsoSession=null;qsoStep=0;attempts=correct=step=0;started=Date.now();show('training');document.getElementById('moduleName').textContent=modules[id].name;document.getElementById('instruction').textContent=id==='chars'?'Höre das Zeichen und tippe den passenden Buchstaben oder die Ziffer.':id==='words'?'Höre das Wort oder Rufzeichen und gib es vollständig ein.':id==='head'?'Höre die Meldung und schreibe sie aus dem Gedächtnis auf.':id==='qsoLive'?'Du bist an deiner Station. Höre jeden Abschnitt und notiere die jeweils gefragte Angabe.':id==='qso'?'Höre jeden QSO-Abschnitt und schreibe den gesamten gehörten Text vollständig auf.':'Höre die Funkmeldung und notiere den gehörten Inhalt.';document.getElementById('correct').textContent='0';document.getElementById('attempts').textContent='0';newTask();stopTimer();tick=setInterval(updateTimer,1000);updateTimer()}
 function stopTimer(){if(tick){clearInterval(tick);tick=null}}
 function updateTimer(){let elapsed=Math.floor((Date.now()-started)/1000);let m=String(Math.floor(elapsed/60)).padStart(2,'0'),s=String(elapsed%60).padStart(2,'0');document.getElementById('timer').textContent=m+':'+s;let pct=Math.min(100,elapsed/(modules[current].minutes*60)*100);document.getElementById('modulebar').style.width=pct+'%';if(routine&&elapsed>=modules[current].minutes*60){nextRoutine()}}
 function random(a){return a[Math.floor(Math.random()*a.length)]}
@@ -171,12 +171,21 @@ function weightedCharacter(){
 function reveal(){document.getElementById('feedback').textContent='Lösung: '+solution;document.getElementById('feedback').style.color='var(--accent)'}
 function makePracticeQso(){
  const myCall=randomCallsign(),dxCall=randomCallsign(),name=random(operatorNames),qth=random(qthNames),report=random(reports);
+ const cq=random([`CQ CQ CQ DE ${myCall} K`,`CQ CQ DE ${myCall} PSE K`,`CQ CQ CQ DE ${myCall} PSE K`]);
+ const reply=random([
+  `${myCall} DE ${dxCall} GM OM UR RST ${report} K`,
+  `${myCall} DE ${dxCall} GM OM UR RST ${report} KN`,
+  `${myCall} DE ${dxCall} GM OM UR RST ${report} BK`
+ ]);
+ const namePart=random([`NAME IS ${name} K`,`NAME IS ${name} KN`,`NAME IS ${name} BK`]);
+ const qthPart=random([`QTH IS ${qth} K`,`QTH IS ${qth} KN`,`QTH IS ${qth} BK`]);
+ const closing=random(['TNX FER QSO 73 SK','TNX FER NICE QSO 73','PSE QSL VIA BURO 73 SK']);
  return {stages:[
-  {prompt:'Welches Rufzeichen ruft CQ?',audio:`CQ CQ CQ DE ${myCall} K`,answer:myCall},
-  {prompt:'Notiere das Rufzeichen der Gegenstation und ihren Rapport.',audio:`${myCall} DE ${dxCall} GM OM UR RST ${report} K`,answer:`${dxCall} ${report}`},
-  {prompt:'Welchen Namen nennt die Gegenstation?',audio:`NAME IS ${name} K`,answer:name},
-  {prompt:'Welchen QTH nennt die Gegenstation?',audio:`QTH IS ${qth} K`,answer:qth},
-  {prompt:'Wie lautet der Abschluss?',audio:`TNX FER QSO 73 SK`,answer:'73 SK'}
+  {prompt:'Schreibe den gesamten gehörten CQ-Ruf auf.',audio:cq,answer:cq},
+  {prompt:'Schreibe den kompletten Rückruf einschließlich Rapport und Übergabe auf.',audio:reply,answer:reply},
+  {prompt:'Schreibe den gesamten Abschnitt über den Namen auf.',audio:namePart,answer:namePart},
+  {prompt:'Schreibe den gesamten Abschnitt über das QTH auf.',audio:qthPart,answer:qthPart},
+  {prompt:'Schreibe den vollständigen QSO-Abschluss auf.',audio:closing,answer:closing}
  ]};
 }
 function makeInteractiveQso(){const myCall=randomCallsign(),dxCall=randomCallsign(),name=random(operatorNames),qth=random(qthNames),report=random(reports);return {stages:[{prompt:'Welches Rufzeichen ruft CQ?',audio:`CQ CQ DE ${dxCall} K`,answer:dxCall},{prompt:'Welchen Namen nennt die Gegenstation?',audio:`${dxCall} DE ${myCall} GM OM NAME IS ${name} K`,answer:name},{prompt:'Welchen QTH nennt die Gegenstation?',audio:`MY QTH IS ${qth} K`,answer:qth},{prompt:'Welchen Rapport erhältst du?',audio:`UR RST ${report} K`,answer:report}]}}
